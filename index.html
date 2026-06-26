@@ -894,7 +894,6 @@
         firebase.initializeApp({ databaseURL: savedUrl });
         db = firebase.database();
         
-        // 연결 상태 모니터링
         db.ref('.info/connected').on('value', (snap) => {
           const el = document.getElementById('sync-status');
           if (snap.val() === true) {
@@ -951,10 +950,6 @@
             <button onclick="saveFirebaseURL()" style="width:100%;padding:14px;background:#1c1917;color:white;border:none;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;">
               연결하기
             </button>
-            
-            <p style="font-size:11px;color:#a8a29e;text-align:center;margin-top:1rem;">
-              * 이미 시재관리 앱에서 Firebase를 사용 중이라면<br>새 프로젝트를 만들거나 같은 프로젝트를 사용해도 됩니다
-            </p>
           </div>
         </div>
       `;
@@ -963,7 +958,7 @@
     function saveFirebaseURL() {
       const url = document.getElementById('fb-url-input').value.trim();
       if (!url || (!url.includes('firebaseio.com') && !url.includes('firebasedatabase.app'))) {
-        alert('올바른 Firebase Database URL을 입력해주세요.\n\n예: https://your-project-default-rtdb.firebaseio.com');
+        alert('올바른 Firebase Database URL을 입력해주세요.');
         return;
       }
       localStorage.setItem(FIREBASE_URL_KEY, url);
@@ -1078,7 +1073,6 @@
       loadData() {
         if (!db) return;
         
-        // Firebase에서 실시간 데이터 수신
         db.ref('salaryApp').on('value', (snapshot) => {
           const firebaseData = snapshot.val();
           
@@ -1088,7 +1082,6 @@
               attendance: firebaseData.attendance || []
             };
           } else {
-            // 첫 실행 시 기본 데이터 설정
             this.data = {
               employees: [],
               attendance: []
@@ -1096,10 +1089,8 @@
             this.saveData();
           }
           
-          // 화면 갱신
           this.render();
           
-          // 동기화 상태 업데이트
           const el = document.getElementById('sync-status');
           if (el) {
             el.textContent = '동기화됨';
@@ -1112,7 +1103,6 @@
       saveData() {
         if (!db) return;
         
-        // 동기화 표시
         const el = document.getElementById('sync-status');
         if (el) {
           el.textContent = '저장 중...';
@@ -1120,7 +1110,6 @@
           el.style.color = '#92400e';
         }
         
-        // Firebase에 저장
         db.ref('salaryApp').set(this.data).then(() => {
           if (el) {
             el.textContent = '동기화됨';
@@ -1538,17 +1527,30 @@
         
         document.getElementById('salary-month').textContent = this.formatMonth(this.salaryMonth);
         
-        const activeEmployees = this.data.employees.filter(e => e.status === 'active');
+        // 재직 중이거나, 해당 월에 출근 기록이 있는 직원 모두 표시
+        const monthRecordEmployeeIds = this.data.attendance
+          .filter(a => {
+            const date = new Date(a.date);
+            return date.getFullYear() === year && date.getMonth() + 1 === month && a.worked;
+          })
+          .map(a => a.employeeId);
+        
+        const visibleEmployees = this.data.employees.filter(e => 
+          e.status === 'active' || monthRecordEmployeeIds.includes(e.id)
+        );
+        
         let totalSalary = 0;
         
-        const html = activeEmployees.map(emp => {
+        const html = visibleEmployees.map(emp => {
           const salary = this.calculateMonthlySalary(emp.id, year, month);
+          if (salary.days === 0 && emp.status === 'retired') return '';
           totalSalary += salary.final;
+          const isRetired = emp.status === 'retired';
           
           return `
-            <div class="card" style="cursor: pointer;" onclick="app.toggleSalaryDetail(${emp.id})">
+            <div class="card" style="cursor: pointer;${isRetired ? ' opacity: 0.7;' : ''}" onclick="app.toggleSalaryDetail(${emp.id})">
               <div class="flex items-center justify-between mb-2">
-                <div class="card-title">${emp.name}</div>
+                <div class="card-title">${emp.name} ${isRetired ? '<span style="font-size:11px;color:#dc2626;background:#fee2e2;padding:2px 6px;border-radius:6px;margin-left:6px;">퇴사</span>' : ''}</div>
                 <div style="font-size: 13px; color: #78716c;">›</div>
               </div>
               <div class="flex gap-3 text-sm text-muted mb-3">
@@ -1797,6 +1799,16 @@
           const color = this.getEmployeeColor(emp.id);
           const initials = emp.name.substring(0, 2);
           
+          // 고유 스케줄만 추출 (최신 시급 적용)
+          const uniqueSchedules = {};
+          emp.schedules.forEach(s => {
+            const key = s.day + ':' + s.period;
+            if (!uniqueSchedules[key] || s.startDate > uniqueSchedules[key].startDate) {
+              uniqueSchedules[key] = s;
+            }
+          });
+          const displaySchedules = Object.values(uniqueSchedules);
+          
           return `
             <div class="card">
               <div class="flex items-center gap-3 mb-3">
@@ -1811,7 +1823,7 @@
                 </div>
               </div>
               <div style="background: #fafaf9; border-radius: 10px; padding: 12px; margin-bottom: 12px;">
-                ${emp.schedules.map(s => `
+                ${displaySchedules.map(s => `
                   <div class="flex justify-between text-sm mb-1">
                     <span class="text-muted">${s.day} ${s.period}</span>
                     <span style="font-weight: 600;">${s.hours}시간 · ₩${s.wage.toLocaleString()}</span>
@@ -1997,10 +2009,6 @@
             <label class="text-xs text-muted" style="display: block; margin-bottom: 4px;">근무 시간</label>
             <input type="number" step="0.5" class="schedule-hours" placeholder="7" value="${schedule?.hours || ''}" style="font-size: 14px;">
           </div>
-          <div class="section">
-            <label class="text-xs text-muted" style="display: block; margin-bottom: 4px;">시급</label>
-            <input type="number" class="schedule-wage" placeholder="10500" value="${schedule?.wage || ''}" style="font-size: 14px;">
-          </div>
           <button class="btn-danger" style="width: 100%; padding: 8px; font-size: 12px;" onclick="this.closest('.card').remove()">삭제</button>
         `;
         
@@ -2012,26 +2020,20 @@
         const wage = parseInt(document.getElementById('employee-wage').value);
         const hireDate = document.getElementById('employee-hire-date').value;
         
-        if (!name || !wage || !hireDate) {
-          alert('필수 항목을 모두 입력해주세요.');
+        if (!name || !hireDate) {
+          alert('이름과 입사일을 입력해주세요.');
           return;
         }
         
-        // 근무 스케줄 수집
+        // 근무 스케줄 수집 (요일 + 시간대 + 근무시간만)
         const baseSchedules = [];
         document.querySelectorAll('#schedule-inputs .card').forEach(item => {
           const day = item.querySelector('.schedule-day').value;
           const period = item.querySelector('.schedule-period').value;
           const hours = parseFloat(item.querySelector('.schedule-hours').value);
-          const scheduleWage = parseInt(item.querySelector('.schedule-wage').value);
           
-          if (day && period && hours && scheduleWage) {
-            baseSchedules.push({
-              day,
-              period,
-              hours,
-              wage: scheduleWage
-            });
+          if (day && period && hours) {
+            baseSchedules.push({ day, period, hours });
           }
         });
         
@@ -2047,25 +2049,23 @@
           const wageAmount = parseInt(item.querySelector('.wage-amount').value);
           
           if (startDate && wageAmount) {
-            wageHistories.push({
-              startDate,
-              wage: wageAmount
-            });
+            wageHistories.push({ startDate, wage: wageAmount });
           }
         });
         
-        // 시급 이력이 없으면 기본 시급만 사용
+        // 시급 이력이 없으면 기본 시급 사용
         if (wageHistories.length === 0) {
-          wageHistories.push({
-            startDate: hireDate,
-            wage: wage
-          });
+          if (!wage) {
+            alert('시급을 입력하거나 시급 변경 이력을 추가해주세요.');
+            return;
+          }
+          wageHistories.push({ startDate: hireDate, wage: wage });
         }
         
         // 시급 이력 정렬
         wageHistories.sort((a, b) => a.startDate.localeCompare(b.startDate));
         
-        // 각 스케줄에 대해 시급 이력별로 스케줄 생성
+        // 스케줄 × 시급 이력 조합 → 전체 스케줄 생성
         const allSchedules = [];
         baseSchedules.forEach(baseSch => {
           wageHistories.forEach(wageHist => {
@@ -2210,7 +2210,6 @@
       }
     };
 
-    // Firebase 설정 확인 후 앱 시작
     if (checkFirebaseSetup()) {
       app.init();
     }
