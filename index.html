@@ -1136,6 +1136,28 @@
         return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월';
       },
 
+      // 해당 직원의 해당 날짜에 적용되는 시급 조회
+      getWageForDate(employeeId, dateStr, period) {
+        const emp = this.data.employees.find(e => e.id === employeeId);
+        if (!emp) return 0;
+        
+        const d = new Date(dateStr);
+        const dayName = this.getDayName(d);
+        
+        const applicable = emp.schedules
+          .filter(s => s.day === dayName && s.period === period && s.startDate <= dateStr)
+          .sort((a, b) => b.startDate.localeCompare(a.startDate));
+        
+        if (applicable.length > 0) return applicable[0].wage;
+        
+        // 요일/시간대 매칭 안되면 시급 이력에서 최신 시급 가져오기
+        const anyApplicable = emp.schedules
+          .filter(s => s.startDate <= dateStr)
+          .sort((a, b) => b.startDate.localeCompare(a.startDate));
+        
+        return anyApplicable.length > 0 ? anyApplicable[0].wage : 0;
+      },
+
       getDayName(d) {
         const days = ['일', '월', '화', '수', '목', '금', '토'];
         return days[d.getDay()];
@@ -1489,7 +1511,8 @@
             ${records.map(r => {
               const emp = this.data.employees.find(e => e.id === r.employeeId);
               const actualHours = r.actualHours || r.hours;
-              const pay = actualHours * r.wage - (r.deductionAmount || 0);
+              const currentWage = this.getWageForDate(r.employeeId, dateStr, r.period);
+              const pay = actualHours * currentWage - (r.deductionAmount || 0);
               
               return `
                 <div class="card">
@@ -1500,7 +1523,7 @@
                     </div>
                   </div>
                   <div class="text-sm text-muted">
-                    ${actualHours}시간 × ₩${r.wage.toLocaleString()}
+                    ${actualHours}시간 × ₩${currentWage.toLocaleString()}
                     ${r.deductionAmount ? ` - ₩${r.deductionAmount.toLocaleString()}` : ''}
                     = <strong>₩${pay.toLocaleString()}</strong>
                   </div>
@@ -1602,7 +1625,8 @@
           <div class="text-xs">
             ${records.map(r => {
               const actualHours = r.actualHours || r.hours;
-              const pay = actualHours * r.wage - (r.deductionAmount || 0);
+              const currentWage = this.getWageForDate(r.employeeId, r.date, r.period);
+              const pay = actualHours * currentWage - (r.deductionAmount || 0);
               const dateObj = new Date(r.date);
               const dateStr = `${dateObj.getMonth() + 1}/${dateObj.getDate()}`;
               
@@ -1611,7 +1635,7 @@
                   <div>
                     <span style="font-weight: 500;">${dateStr} (${r.period})</span>
                     <span style="color: #78716c; margin-left: 8px;">
-                      ${actualHours}h × ₩${r.wage.toLocaleString()}
+                      ${actualHours}h × ₩${currentWage.toLocaleString()}
                       ${r.deductionAmount ? ` - ₩${r.deductionAmount.toLocaleString()}` : ''}
                     </span>
                   </div>
@@ -1639,9 +1663,10 @@
         
         records.forEach(r => {
           const actualHours = r.actualHours || r.hours;
+          const currentWage = this.getWageForDate(r.employeeId, r.date, r.period);
           totalHours += r.hours;
           totalActualHours += actualHours;
-          totalPay += actualHours * r.wage;
+          totalPay += actualHours * currentWage;
           totalDeduction += r.deductionAmount || 0;
         });
         
