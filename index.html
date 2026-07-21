@@ -2111,7 +2111,7 @@
           emp.hireDate = hireDate;
           emp.schedules = allSchedules;
           emp.colorIndex = this.selectedColor;
-          emp.profileImage = this.selectedImage;
+          emp.profileImage = this.selectedImage || null;
         } else {
           const newId = Math.max(...this.data.employees.map(e => e.id), 0) + 1;
           this.data.employees.push({
@@ -2120,7 +2120,7 @@
             status: 'active',
             hireDate,
             colorIndex: this.selectedColor,
-            profileImage: this.selectedImage,
+            profileImage: this.selectedImage || null,
             schedules: allSchedules
           });
         }
