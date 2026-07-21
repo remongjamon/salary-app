@@ -2041,68 +2041,69 @@
       },
 
       saveEmployee() {
-        const name = document.getElementById('employee-name').value;
-        const wage = parseInt(document.getElementById('employee-wage').value);
-        const hireDate = document.getElementById('employee-hire-date').value;
-        
-        if (!name || !hireDate) {
-          alert('이름과 입사일을 입력해주세요.');
-          return;
-        }
-        
-        // 근무 스케줄 수집 (요일 + 시간대 + 근무시간만)
-        const baseSchedules = [];
-        document.querySelectorAll('#schedule-inputs .card').forEach(item => {
-          const day = item.querySelector('.schedule-day').value;
-          const period = item.querySelector('.schedule-period').value;
-          const hours = parseFloat(item.querySelector('.schedule-hours').value);
+        try {
+          const name = document.getElementById('employee-name').value;
+          const wage = parseInt(document.getElementById('employee-wage').value);
+          const hireDate = document.getElementById('employee-hire-date').value;
           
-          if (day && period && hours) {
-            baseSchedules.push({ day, period, hours });
-          }
-        });
-        
-        if (baseSchedules.length === 0) {
-          alert('최소 1개 이상의 스케줄을 추가해주세요.');
-          return;
-        }
-        
-        // 시급 이력 수집
-        const wageHistories = [];
-        document.querySelectorAll('#wage-history-inputs .card').forEach(item => {
-          const startDate = item.querySelector('.wage-start-date').value;
-          const wageAmount = parseInt(item.querySelector('.wage-amount').value);
-          
-          if (startDate && wageAmount) {
-            wageHistories.push({ startDate, wage: wageAmount });
-          }
-        });
-        
-        // 시급 이력이 없으면 기본 시급 사용
-        if (wageHistories.length === 0) {
-          if (!wage) {
-            alert('시급을 입력하거나 시급 변경 이력을 추가해주세요.');
+          if (!name || !hireDate) {
+            alert('이름과 입사일을 입력해주세요.');
             return;
           }
-          wageHistories.push({ startDate: hireDate, wage: wage });
-        }
-        
-        // 시급 이력 정렬
-        wageHistories.sort((a, b) => a.startDate.localeCompare(b.startDate));
-        
-        // 스케줄 × 시급 이력 조합 → 전체 스케줄 생성
-        const allSchedules = [];
-        baseSchedules.forEach(baseSch => {
-          wageHistories.forEach(wageHist => {
-            allSchedules.push({
-              day: baseSch.day,
-              period: baseSch.period,
-              hours: baseSch.hours,
-              wage: wageHist.wage,
-              startDate: wageHist.startDate
+          
+          // 근무 스케줄 수집 (요일 + 시간대 + 근무시간만)
+          const baseSchedules = [];
+          document.querySelectorAll('#schedule-inputs .card').forEach(item => {
+            const day = item.querySelector('.schedule-day')?.value;
+            const period = item.querySelector('.schedule-period')?.value;
+            const hours = parseFloat(item.querySelector('.schedule-hours')?.value);
+            
+            if (day && period && hours) {
+              baseSchedules.push({ day, period, hours });
+            }
+          });
+          
+          if (baseSchedules.length === 0) {
+            alert('최소 1개 이상의 스케줄을 추가해주세요.');
+            return;
+          }
+          
+          // 시급 이력 수집
+          const wageHistories = [];
+          document.querySelectorAll('#wage-history-inputs .card').forEach(item => {
+            const startDate = item.querySelector('.wage-start-date')?.value;
+            const wageAmount = parseInt(item.querySelector('.wage-amount')?.value);
+            
+            if (startDate && wageAmount) {
+              wageHistories.push({ startDate, wage: wageAmount });
+            }
+          });
+          
+          // 시급 이력이 없으면 기본 시급 사용
+          if (wageHistories.length === 0) {
+            if (!wage) {
+              alert('시급을 입력하거나 시급 변경 이력을 추가해주세요.');
+              return;
+            }
+            wageHistories.push({ startDate: hireDate, wage: wage });
+          }
+          
+          // 시급 이력 정렬
+          wageHistories.sort((a, b) => a.startDate.localeCompare(b.startDate));
+          
+          // 스케줄 × 시급 이력 조합 → 전체 스케줄 생성
+          const allSchedules = [];
+          baseSchedules.forEach(baseSch => {
+            wageHistories.forEach(wageHist => {
+              allSchedules.push({
+                day: baseSch.day,
+                period: baseSch.period,
+                hours: baseSch.hours,
+                wage: wageHist.wage,
+                startDate: wageHist.startDate
+              });
             });
           });
-        });
         
         if (this.editingEmployeeId) {
           const emp = this.data.employees.find(e => e.id === this.editingEmployeeId);
@@ -2128,6 +2129,10 @@
         this.closeEmployeeModal();
         this.render();
         this.showToast('직원 정보 저장됨');
+        } catch (error) {
+          alert('저장 중 오류 발생: ' + error.message);
+          console.error('saveEmployee 오류:', error);
+        }
       },
 
       editEmployee(id) {
