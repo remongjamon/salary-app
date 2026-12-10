@@ -1881,7 +1881,7 @@
                   </div>
                   <div style="flex: 1;">
                     <div class="card-title" style="color: #78716c;">${emp.name}</div>
-                    <div class="card-meta">퇴사일 ${emp.leaveDate}</div>
+                    <div class="card-meta">입사일 ${emp.hireDate} · 퇴사일 ${emp.leaveDate}</div>
                   </div>
                 </div>
               </div>
@@ -2207,10 +2207,21 @@
         
         let csv = '직원명,출근일수,근무시간,기본급여,차감금액,최종지급액\n';
         
-        const activeEmployees = this.data.employees.filter(e => e.status === 'active');
-        activeEmployees.forEach(emp => {
+        const monthRecordEmployeeIds = this.data.attendance
+          .filter(a => {
+            const date = new Date(a.date);
+            return date.getFullYear() === year && date.getMonth() + 1 === month && a.worked;
+          })
+          .map(a => a.employeeId);
+        const visibleEmployees = this.data.employees.filter(e =>
+          e.status === 'active' || monthRecordEmployeeIds.includes(e.id)
+        );
+        visibleEmployees.forEach(emp => {
           const salary = this.calculateMonthlySalary(emp.id, year, month);
-          csv += `${emp.name},${salary.days},${salary.actualHours},${salary.pay},${salary.deduction},${salary.final}\n`;
+          if (salary.days > 0) {
+            const label = emp.status === 'retired' ? ' (퇴사)' : '';
+            csv += `${emp.name}${label},${salary.days},${salary.actualHours},${salary.pay},${salary.deduction},${salary.final}\n`;
+          }
         });
         
         const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
